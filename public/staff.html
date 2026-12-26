@@ -1,10 +1,11 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#12463a"><title>Loyalty card</title><link rel="stylesheet" href="/style.css"><main>
-<h1>Scan a card</h1><input id="k" type="password" placeholder="Staff key (saved on this phone)">
+<h1>Scan a card</h1><input id="k" type="hidden">
 <div class="result" id="out" role="status"></div><div id="cam"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
+if (location.hash) { localStorage.setItem('staffKey', location.hash.slice(1)); history.replaceState(null, '', location.pathname); }
 k.value = localStorage.getItem('staffKey') || '';
-k.onchange = () => localStorage.setItem('staffKey', k.value.trim());
+if (!k.value) out.textContent = 'Ask the owner to show the staff QR code, then scan it.';
 let busy = false;
 new Html5QrcodeScanner('cam', { fps: 10, qrbox: 220 }).render(async cardId => {
   if (busy) return; busy = true;

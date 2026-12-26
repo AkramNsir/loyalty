@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><title>Dashboard</title>
+<style>main{max-width:1000px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.box{background:#fff;border-radius:18px;padding:16px}.box b{display:block;font-size:34px;color:var(--g)}.bars{display:flex;gap:4px;align-items:flex-end;height:130px}.bars i{flex:1;background:var(--g);min-height:2px;border-radius:4px 4px 0 0}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:9px;text-align:left;border-bottom:1px solid #dde}tr.risk{background:#fff1d6}</style>
+<main>
+<div id="auth" hidden><h1>Your shop account</h1><input id="email" type="email" placeholder="Email"><input id="password" type="password" placeholder="Password (8+ characters)" autocomplete="current-password"><button id="signin">Sign in</button>
+<details><summary>New here? Create an account</summary><input id="shop" placeholder="Business name"><input id="required" type="number" min="1" placeholder="Paid visits before the free one"><input id="reward" placeholder="Free reward"><button id="signup">Create account</button></details><p id="err" role="alert"></p></div>
+<div id="app" hidden><h1 id="title"></h1><div class="grid" id="stats"></div>
+<h2>Visits, last 14 days</h2><div class="box bars" id="bars"></div>
+<h2>Clients</h2><input id="search" placeholder="Search name or phone"><label><input type="checkbox" id="only"> Only clients at risk</label><div class="box scroll"><table id="table"></table></div>
+<h2>Message clients at risk</h2><input id="text" placeholder="We miss you! Come see us this week."><button id="send">Send to wallet cards</button>
+<h2>Sign-up QR for the counter</h2><div class="qr" id="join"></div><button onclick="print()">Print</button>
+<h2>Staff phone</h2><button id="link">Show a new staff QR (disconnects old phones)</button><div class="qr" id="staff"></div>
+<h2>Settings</h2><label>Paid visits before the free one<input id="sreq" type="number" min="1"></label><label>Reward<input id="srew"></label><label>At risk after (days)<input id="sday" type="number" min="1"></label><button id="save">Save</button><button id="out">Sign out</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = v => String(v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const post = (p, body = {}) => fetch('/api/owner/' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+let data;
+function table() {
+  const s = $('search').value.toLowerCase();
+  $('table').innerHTML = '<tr><th>Name<th>Phone<th>Stamps<th>Visits<th>Gifts<th>Last visit<th></tr>' + data.clients
+    .filter(c => (c.name + c.phone).toLowerCase().includes(s) && (!$('only').checked || c.risk)).map(c => {
+      let n = c.phone.replace(/\D/g, ''); if (n.length === 8) n = '216' + n;
+      const wa = 'https://wa.me/' + n + '?text=' + encodeURIComponent('Hi ' + c.name + ', we miss you at ' + data.shop + '!');
+      return '<tr class="' + (c.risk ? 'risk' : '') + '"><td>' + [c.name, c.phone, c.stamps + '/' + data.required, c.visits, c.rewards,
+        c.last_visit ? new Date(c.last_visit).toLocaleDateString('en-GB') : 'never'].map(esc).join('<td>') +
+        '<td>' + (c.consent ? '<a target="_blank" rel="noopener" href="' + wa + '">WhatsApp</a>' : '') + '</tr>'; }).join('');
+}
+async function load() {
+  const r = await fetch('/api/owner/data');
+  $('auth').hidden = r.ok; $('app').hidden = !r.ok; if (!r.ok) return;
+  data = await r.json(); const c = data.clients, risk = c.filter(x => x.risk).length;
+  $('title').textContent = data.shop;
+  $('stats').innerHTML = [['Total clients', c.length], ['Active clients', c.length - risk], ['At risk', risk],
+    ['Total visits', c.reduce((a, x) => a + x.visits, 0)], ['Gifts given', c.reduce((a, x) => a + x.rewards, 0)],
+    ['Returning clients', c.filter(x => x.visits > 1).length]].map(x => '<div class="box">' + x[0] + '<b>' + x[1] + '</b></div>').join('');
+  const max = Math.max(1, ...data.days.map(d => d.n));
+  $('bars').innerHTML = data.days.map(d => '<i title="' + d.day + ': ' + d.n + '" style="height:' + d.n / max * 100 + '%"></i>').join('');
+  $('sreq').value = data.required; $('srew').value = data.reward; $('sday').value = data.inactiveDays;
+  $('join').innerHTML = ''; new QRCode($('join'), data.joinUrl); table();
+}
+const enter = async p => { const r = await post(p, { email: $('email').value, password: $('password').value, shop: $('shop').value, required: Number($('required').value), reward: $('reward').value });
+  if (r.ok) return load(); $('err').textContent = (await r.json().catch(() => ({}))).error || 'Try again later.'; };
+$('signin').onclick = () => enter('login'); $('signup').onclick = () => enter('signup');
+$('search').oninput = $('only').onchange = table;
+$('send').onclick = async () => { if (!$('text').value) return; const d = await (await post('message', { text: $('text').value })).json(); $('send').textContent = 'Sent to ' + d.count + ' clients at risk'; };
+$('link').onclick = async () => { const d = await (await post('staff-link')).json(); $('staff').innerHTML = ''; new QRCode($('staff'), d.url); };
+$('save').onclick = async () => { await post('settings', { required: Number($('sreq').value), reward: $('srew').value, inactiveDays: Number($('sday').value) }); load(); };
+$('out').onclick = async () => { await post('logout'); load(); };
+load();
+</script>
