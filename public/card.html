@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#12463a"><title>Loyalty card</title><link rel="stylesheet" href="/style.css"><main>
+<div class="card"><h1 id="s"></h1><div id="t"></div><div class="dots" id="d"></div><p id="r"></p></div>
+<div class="qr" id="qr"></div><p style="text-align:center">Show this code when you pay.</p><div id="w"></div><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const id = new URLSearchParams(location.search).get('id');
+new QRCode(qr, { text: id, width: 200, height: 200 });
+const load = async () => {
+  const c = await (await fetch('/api/card/' + id)).json();
+  s.textContent = c.shop; t.textContent = c.name;
+  d.innerHTML = Array.from({ length: c.required }, (_, i) => '<i class="' + (i < c.stamps ? 'on">✓' : '">' + (i + 1)) + '</i>').join('');
+  r.textContent = c.stamps >= c.required ? 'Your next one is free: ' + c.reward : (c.required - c.stamps) + ' more, then free: ' + c.reward;
+  w.innerHTML = [[c.apple, 'Add to Apple Wallet'], [c.google, 'Add to Google Wallet']]
+    .filter(x => x[0]).map(x => '<a class="btn" href="' + x[0] + '">' + x[1] + '</a>').join('');
+};
+load(); setInterval(load, 5000);
+</script>

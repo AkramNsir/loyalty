@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Owner</title><link rel="stylesheet" href="/style.css"><main>
+<h1>Owner</h1>
+<h2>Add a business</h2>
+<input id="admin" type="password" placeholder="Admin key"><input id="name" placeholder="Business name">
+<input id="required" type="number" min="1" placeholder="Paid visits before the free one">
+<input id="reward" placeholder="Reward"><input id="lat" placeholder="Latitude (optional)"><input id="lng" placeholder="Longitude (optional)">
+<button id="add">Add business</button><p id="made" style="word-break:break-all"></p>
+<h2>My dashboard</h2>
+<input id="key" type="password" placeholder="Staff key"><button id="show">Show</button>
+<div class="qr" id="qr"></div><button onclick="print()">Print sign-up QR</button><pre id="out" style="white-space:pre-wrap"></pre><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+add.onclick = async () => {
+  const num = v => v === '' ? null : Number(v);
+  const res = await fetch('/api/businesses', { method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-admin-key': admin.value },
+    body: JSON.stringify({ name: document.getElementById('name').value, required: Number(required.value),
+      reward: reward.value, lat: num(lat.value), lng: num(lng.value) }) });
+  if (!res.ok) return made.textContent = 'Failed (' + res.status + '). Check the admin key and fields.';
+  const d = await res.json(); key.value = d.apiKey; localStorage.setItem('staffKey', d.apiKey);
+  made.textContent = 'Save this staff key, it is shown once: ' + d.apiKey;
+};
+key.value = localStorage.getItem('staffKey') || '';
+show.onclick = async () => {
+  const res = await fetch('/api/stats', { headers: { 'x-api-key': key.value } });
+  const d = await res.json(); if (!res.ok) return out.textContent = d.error;
+  qr.innerHTML = ''; new QRCode(qr, d.joinUrl);
+  out.textContent = 'Customers: ' + d.customers + '\nInactive: ' + d.inactive + '\nSign-up link: ' + d.joinUrl + '\n\n' +
+    d.history.map(h => new Date(h.at).toLocaleString() + '  ' + h.name + (h.redeemed ? '  (free)' : '')).join('\n');
+};
+</script>

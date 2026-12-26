@@ -1,0 +1,2 @@
+{"type":"module","scripts":{"start":"node --env-file=.env src/server.js"},
+"dependencies":{"express":"^5.1.0","pg":"^8.13.0","passkit-generator":"^3.4.0","google-auth-library":"^9.15.0","jsonwebtoken":"^9.0.2","node-cron":"^3.0.3","express-rate-limit":"^7.4.0"}}

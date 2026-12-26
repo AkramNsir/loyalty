@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#12463a"><title>Loyalty card</title><link rel="stylesheet" href="/style.css"><main>
+<h1>Scan a card</h1><input id="k" type="password" placeholder="Staff key (saved on this phone)">
+<div class="result" id="out" role="status"></div><div id="cam"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script>
+k.value = localStorage.getItem('staffKey') || '';
+k.onchange = () => localStorage.setItem('staffKey', k.value.trim());
+let busy = false;
+new Html5QrcodeScanner('cam', { fps: 10, qrbox: 220 }).render(async cardId => {
+  if (busy) return; busy = true;
+  const r = await fetch('/api/stamp', { method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': k.value.trim() }, body: JSON.stringify({ cardId }) });
+  const d = await r.json();
+  out.textContent = !r.ok ? d.error : d.redeemed ? '🎁 ' + d.name + ': give it for FREE' : '✓ ' + d.name + ': ' + d.stamps + ' of ' + d.required;
+  navigator.vibrate?.(150);
+  setTimeout(() => busy = false, 3000);
+});
+</script>
